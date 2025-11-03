@@ -1,6 +1,7 @@
 import React from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../contexts/CartContext'
+
 export default function Cart(){
     const { items, subtotal, remove, clear } = useCart()
     const navigate = useNavigate()

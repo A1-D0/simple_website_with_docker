@@ -1,13 +1,49 @@
-const mockProducts = [
-    { id: 'tee-classic', name: 'Classic Tee', price: 2000, image: 'https://images.unsplash.com/photo-1520975940209-98d3a2b72d05?q=80&w=1200&auto=format&fit=crop', colors:['Black','White','Navy'], sizes:['S','M','L','XL'], description: 'Soft, durable cotton tee for everyday wear.' },
-    { id: 'tee-vintage', name: 'Vintage Wash', price: 2800, image: 'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?q=80&w=1200&auto=format&fit=crop', colors:['Faded Black','Washed Gray'], sizes:['S','M','L'], description: 'Vintage look with modern comfort.' },
-    { id: 'tee-graphic', name: 'Graphic Print', price: 3200, image: 'https://images.unsplash.com/photo-1548883354-7622d3f7ad21?q=80&w=1200&auto=format&fit=crop', colors:['White'], sizes:['M','L','XL'], description: 'Statement graphic designed in-house.' },
-]
-const sleep = (ms)=>new Promise(r=>setTimeout(r,ms))
-export const api = {
-    async listProducts(){ await sleep(150); return mockProducts },
-    async getProduct(id){ await sleep(120); return mockProducts.find(p=>p.id===id)??null },
-    async signup({email,password}){ await sleep(200); if(!email||!password) throw new Error('Missing'); return {ok:true} },
-    async login({email,password}){ await sleep(200); if(!email||!password) throw new Error('Missing'); return { token: btoa(JSON.stringify({ email, iat: Date.now() })), user:{ id: email, email } } },
-    async checkout({items}){ await sleep(300); if(!items?.length) throw new Error('Cart is empty'); return { ok:true, orderId: Math.random().toString(36).slice(2) } },
+// Simple API client that points to your backend.
+// Uses VITE_API_BASE (e.g., http://localhost:4000). Falls back if missing.
+const BASE = import.meta.env.VITE_API_BASE || 'http://localhost:4000';
+
+// Helper for JSON fetch with cookies (for auth)
+async function jfetch(path, opts = {}) {
+  const res = await fetch(`${BASE}${path}`, {
+    credentials: 'include',              // send/receive httpOnly cookie
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    ...opts,
+  });
+  if (!res.ok) {
+    const msg = await res.text().catch(() => '');
+    throw new Error(msg || `Request failed: ${res.status}`);
+  }
+  return res.headers.get('content-type')?.includes('application/json')
+    ? res.json()
+    : res.text();
 }
+
+export const api = {
+  // PRODUCTS
+  async listProducts({ page = 1, limit = 12 } = {}) {
+    return jfetch(`/products?page=${page}&limit=${limit}`);
+  },
+  async getProduct(idOrSlug) {
+    return jfetch(`/products/${idOrSlug}`);
+  },
+
+  // AUTH
+  async signup({ email, password }) {
+    return jfetch('/auth/signup', { method: 'POST', body: JSON.stringify({ email, password }) });
+  },
+  async login({ email, password }) {
+    return jfetch('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+  },
+  async me() {
+    return jfetch('/auth/me');
+  },
+  async logout() {
+    return jfetch('/auth/logout', { method: 'POST' });
+  },
+
+  // CHECKOUT (demo; requires auth)
+  async checkout({ items }) {
+    return jfetch('/checkout', { method: 'POST', body: JSON.stringify({ items }) });
+  },
+};
+

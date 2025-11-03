@@ -1,0 +1,67 @@
+# =========================================================
+# Description:
+# Docker Compose file for multi-container appilication
+# for frontend, backend, and database.
+# This is used in development.
+#
+# Created: 
+#   2025-10-01
+#
+# Date Modified: 
+#   2025-11-02
+#
+# Author: 
+#   Osvaldo Hernandez
+#
+# References: 
+#   ChatGPT, Docker Docs
+# =========================================================
+
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+      target: dev              # from backend/Dockerfile (dev stage)
+    image: teeshop-backend:dev
+    env_file: ./backend/.env   # PORT=4000, JWT_SECRET=..., CORS_ORIGIN=http://localhost:5173
+    environment:
+      NODE_ENV: development
+    ports: ["4000:4000"]
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+      - ./backend/data:/app/data
+    depends_on:
+      db:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./client
+      dockerfile: Dockerfile.dev
+      target: dev              # from client/Dockerfile (dev stage)
+    image: teeshop-frontend:dev
+    environment:
+      VITE_API_BASE: http://localhost:4000
+      CHOKIDAR_USEPOLLING: "true"
+    ports: ["5173:5173"]
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    depends_on:
+      - api
+
+  db:
+    image: keinos/sqlite3:latest
+    container_name: teeshop-db
+    command: ["sh","-c","sleep infinity"]   # handy shell + sqlite3 CLI
+    volumes:
+      - ./backend/data:/data
+    healthcheck:
+      test: ["CMD","sh","-c","[ -d /data ]"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+

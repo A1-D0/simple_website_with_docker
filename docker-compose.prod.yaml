@@ -1,0 +1,45 @@
+# =========================================================
+# Description:
+# Docker Compose file for multi-container appilication
+# for frontend, backend, and database.
+# This is used in development.
+#
+# Created: 
+#   2025-10-01
+#
+# Date Modified: 
+#   2025-11-02
+#
+# Author: 
+#   Osvaldo Hernandez
+#
+# References: 
+#   ChatGPT, Docker Docs
+# =========================================================
+
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    image: teeshop-backend:prod
+    env_file: ./backend/.env
+    environment:
+      NODE_ENV: production
+      CORS_ORIGIN: http://localhost:8080 
+    ports: ["4000:4000"]
+    volumes:
+      - backend_data:/app/data  # persist DB in a named volume
+
+  frontend:
+    build:
+      context: ./client
+      dockerfile: Dockerfile.prod
+    image: teeshop-frontend:prod
+    ports: ["8080:80"]          # FE served on 8080 via nginx
+    depends_on:
+      - api
+
+volumes:
+  backend_data:
+
